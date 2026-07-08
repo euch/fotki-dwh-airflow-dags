@@ -1,16 +1,10 @@
-from datetime import timedelta
-
 from airflow.providers.common.sql.operators.sql import SQLExecuteQueryOperator
 from airflow.sdk import dag
-from airflow.timetables.assets import AssetOrTimeSchedule
-from airflow.timetables.trigger import DeltaTriggerTimetable
 
 from assets import CORE_METADATA_UPDATED, CORE_CAPTION_UPDATED, CORE_TREE_UPDATED
 from connections import POSTGRES
 
-schedule = AssetOrTimeSchedule(
-    timetable=DeltaTriggerTimetable(timedelta(hours=1)),
-    assets=[CORE_TREE_UPDATED, CORE_METADATA_UPDATED, CORE_CAPTION_UPDATED])
+schedule = (CORE_TREE_UPDATED | CORE_METADATA_UPDATED | CORE_CAPTION_UPDATED)
 
 
 @dag(schedule=schedule, default_args={'retries': 0}, max_active_runs=1)
