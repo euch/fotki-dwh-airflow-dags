@@ -15,6 +15,7 @@ create temporary table new_files as (
         raw.tree_all.abs_filename = core.tree.abs_filename
     )
 );
+
 insert into core.tree (
   abs_filename,
   last_modified_ts,
@@ -32,12 +33,14 @@ select
   relative_path
 from
   new_files;
+
 insert into log.core_log (abs_filename, tree_add_ts)
 select
   abs_filename,
   now()
 from
   new_files;
+
 drop
   table new_files;
 

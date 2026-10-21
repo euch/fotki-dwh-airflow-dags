@@ -9,6 +9,7 @@ create temporary table old_files as (
   where
     raw.tree_all.abs_filename is null
 );
+
 delete from
   core.tree
 where
@@ -20,6 +21,7 @@ where
     where
       old_files.abs_filename = core.tree.abs_filename
   );
+
 insert into log.core_deleted_log (
   abs_filename,
   hash,
@@ -46,6 +48,7 @@ where
     where
       old_files.abs_filename = log.core_log.abs_filename
   );
+
 delete from
   log.core_log
 where
@@ -57,6 +60,7 @@ where
     where
       old_files.abs_filename = log.core_log.abs_filename
   );
+
 drop
   table old_files;
 
