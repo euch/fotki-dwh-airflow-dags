@@ -6,7 +6,6 @@ from dataclasses import dataclass
 import requests
 from airflow.exceptions import AirflowException
 from airflow.providers.postgres.hooks.postgres import PostgresHook
-from psycopg2 import Binary
 from requests import HTTPError
 
 from connections import POSTGRES
@@ -49,7 +48,7 @@ def metadata_get(abs_filename: str) -> ImageMetadata | None:
 
 def metadata_insert(abs_filename: str, metadata: ImageMetadata):
     exif = None if metadata.exif is None else json.dumps(metadata.exif)
-    preview = None if metadata.preview_base64 is None else Binary(base64.b64decode(metadata.preview_base64))
+    preview = None if metadata.preview_base64 is None else base64.b64decode(metadata.preview_base64)
     return pg_run('metadata_insert.sql', [abs_filename, metadata.hash, exif, preview])
 
 

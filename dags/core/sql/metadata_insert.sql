@@ -1,7 +1,7 @@
 insert
 	into core.metadata
     (abs_filename, hash, exif, preview)
-values (%s,%s,%s,%s)
+values (%s,%s,%s,%b)
 on conflict (abs_filename) do
 update
 set
