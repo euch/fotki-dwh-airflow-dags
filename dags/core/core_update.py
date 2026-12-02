@@ -17,17 +17,17 @@ from core import get_captions, caption_insert, caption_update_log, caption_selec
 from core import metadata_get, metadata_select_missing, metadata_insert, metadata_update_log, ImageMetadata
 
 
-@dag(max_active_runs=1, schedule=CronTriggerTimetable('*/5 * * * *', timezone='UTC'), default_args={'retries': 0})
+@dag(max_active_runs=1, schedule=CronTriggerTimetable('*/10 * * * *', timezone='UTC'), default_args={'retries': 0})
 def core_tree_diff_wait():
     SqlSensor(
         task_id='tree_diff_sensor',
         conn_id=POSTGRES,
         mode='poke',
         outlets=[CORE_TREE_DIFF_FOUND],
-        poke_interval=60 * 5,  # Check every 5 minutes
+        poke_interval=60 * 10,  # Check every 10 minutes
         soft_fail=True,
         sql='sql/tree_select_diff.sql',
-        timeout=60 * 60 * 24)  # Timeout after 24 hour
+        timeout=60 * 60 * 24 * 7)  # Timeout after 1 week
 
 
 @dag(max_active_runs=1, schedule=[CORE_TREE_DIFF_FOUND], default_args={'retries': 0})
