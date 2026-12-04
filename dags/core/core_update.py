@@ -8,45 +8,52 @@ from airflow.providers.common.sql.sensors.sql import SqlSensor
 from airflow.providers.postgres.hooks.postgres import PostgresHook
 from airflow.sdk import dag, task
 from airflow.timetables.trigger import CronTriggerTimetable
-
-from assets import CORE_METADATA_UPDATED, CORE_CAPTION_UPDATED
-from assets import CORE_TREE_DIFF_FOUND
-from assets import CORE_TREE_UPDATED
+from assets import (
+    CORE_CAPTION_UPDATED,
+    CORE_METADATA_UPDATED,
+    CORE_TREE_UPDATED,
+)
 from connections import POSTGRES
-from core import get_captions, caption_insert, caption_update_log, caption_select_missing
-from core import metadata_get, metadata_select_missing, metadata_insert, metadata_update_log, ImageMetadata
+from core import (
+    ImageMetadata,
+    caption_insert,
+    caption_select_missing,
+    caption_update_log,
+    get_captions,
+    metadata_get,
+    metadata_insert,
+    metadata_select_missing,
+    metadata_update_log,
+)
 
 
-@dag(max_active_runs=1, schedule=CronTriggerTimetable('*/10 * * * *', timezone='UTC'), default_args={'retries': 0})
-def core_tree_diff_wait():
-    SqlSensor(
-        task_id='tree_diff_sensor',
+@dag(
+    max_active_runs=1,
+    schedule=CronTriggerTimetable("*/10 * * * *", timezone="UTC"),
+    default_args={"retries": 0},
+)
+def core_tree_update():
+    tree_diff_sensor = SqlSensor(
+        task_id="tree_diff_sensor",
         conn_id=POSTGRES,
-        mode='poke',
-        outlets=[CORE_TREE_DIFF_FOUND],
+        mode="poke",
         poke_interval=60 * 10,  # Check every 10 minutes
         soft_fail=True,
-        sql='sql/tree_select_diff.sql',
-        timeout=60 * 60 * 24 * 7)  # Timeout after 1 week
+        sql="sql/tree_select_diff.sql",
+        timeout=60 * 60 * 24 * 7,
+    )  # Timeout after 1 week
 
-
-@dag(max_active_runs=1, schedule=[CORE_TREE_DIFF_FOUND], default_args={'retries': 0})
-def core_tree_update():
-    tree_delete_old = SQLExecuteQueryOperator(
-        task_id='tree_delete_old',
+    tree_update = SQLExecuteQueryOperator(
+        task_id="tree_update",
         conn_id=POSTGRES,
-        sql='sql/tree_delete_old.sql')
+        sql="sql/tree_update.sql",
+        outlets=[CORE_TREE_UPDATED],
+    )
 
-    tree_insert_new = SQLExecuteQueryOperator(
-        task_id='tree_insert_new',
-        conn_id=POSTGRES,
-        sql='sql/tree_insert_new.sql',
-        outlets=[CORE_TREE_UPDATED])
-
-    tree_delete_old >> tree_insert_new
+    tree_diff_sensor >> tree_update
 
 
-@dag(max_active_runs=1, schedule=[CORE_TREE_UPDATED], default_args={'retries': 0})
+@dag(max_active_runs=1, schedule=[CORE_TREE_UPDATED], default_args={"retries": 0})
 def core_metadata_update():
     @task(outlets=[CORE_METADATA_UPDATED])
     def add_missing_metadata():
@@ -56,10 +63,11 @@ def core_metadata_update():
         def result_dict() -> str:
             return json.dumps(
                 obj={
-                    'total': total,
-                    'metadata_service_error': list(metadata_service_error),
+                    "total": total,
+                    "metadata_service_error": list(metadata_service_error),
                 },
-                indent=4)
+                indent=4,
+            )
 
         while True:
             records = metadata_select_missing(list(metadata_service_error))
@@ -85,17 +93,16 @@ def core_metadata_update():
     add_missing_metadata()
 
 
-@dag(max_active_runs=1, schedule=[CORE_METADATA_UPDATED], default_args={'retries': 0})
+@dag(max_active_runs=1, schedule=[CORE_METADATA_UPDATED], default_args={"retries": 0})
 def core_caption_update():
     @task
     def get_caption_conf():
-        with open(os.path.join(os.path.dirname(__file__), 'sql', 'caption_select_conf.sql'), 'r') as f:
+        with open(
+            os.path.join(os.path.dirname(__file__), "sql", "caption_select_conf.sql"),
+            "r",
+        ) as f:
             row = PostgresHook.get_hook(POSTGRES).get_records(f.read())[0]
-        return {
-            "caption_conf_id": row[0],
-            "model": row[1],
-            "prompt": row[2]
-        }
+        return {"caption_conf_id": row[0], "model": row[1], "prompt": row[2]}
 
     @task(outlets=[CORE_CAPTION_UPDATED])
     def add_missing_caption(caption_conf: dict):
@@ -104,9 +111,10 @@ def core_caption_update():
         def result_dict() -> str:
             return json.dumps(
                 obj={
-                    'total': total,
+                    "total": total,
                 },
-                indent=4)
+                indent=4,
+            )
 
         while True:
             records = caption_select_missing()
@@ -115,7 +123,9 @@ def core_caption_update():
                 return result_dict()
 
             for _hash, preview, abs_filename, has_more_records in records:
-                image_base64 = base64.b64encode(io.BytesIO(preview).read()).decode('utf-8')
+                image_base64 = base64.b64encode(io.BytesIO(preview).read()).decode(
+                    "utf-8"
+                )
                 captions = get_captions(caption_conf, image_base64)
                 caption_insert(_hash, caption_conf, captions)
                 caption_update_log(abs_filename)
@@ -127,7 +137,6 @@ def core_caption_update():
     add_missing_caption(get_caption_conf())
 
 
-core_tree_diff_wait()
 core_tree_update()
 core_metadata_update()
 core_caption_update()
