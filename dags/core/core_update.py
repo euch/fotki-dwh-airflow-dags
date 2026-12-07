@@ -27,6 +27,7 @@ from core import (
     metadata_select_missing,
     metadata_update_log,
 )
+from core.trigger_dag_run_unless_running_op import TriggerDagRunUnlessRunningOperator
 
 logger = logging.getLogger(__name__)
 
@@ -63,31 +64,31 @@ def core_sensor():
         timeout=60 * 60 * 24 * 7,
     )
 
-    trigger_tree_update = TriggerDagRunOperator(
+    trigger_tree_update = TriggerDagRunUnlessRunningOperator(
         task_id="trigger_core_tree_update",
         trigger_dag_id="core_tree_update",
         wait_for_completion=True,
         poke_interval=30,
         deferrable=True,
-        skip_when_already_exists=True,
+        fail_when_dag_is_paused=True,
     )
 
-    trigger_metadata_update = TriggerDagRunOperator(
+    trigger_metadata_update = TriggerDagRunUnlessRunningOperator(
         task_id="trigger_core_metadata_update",
         trigger_dag_id="core_metadata_update",
         wait_for_completion=True,
         poke_interval=30,
         deferrable=True,
-        skip_when_already_exists=True,
+        fail_when_dag_is_paused=True,
     )
 
-    trigger_caption_update = TriggerDagRunOperator(
+    trigger_caption_update = TriggerDagRunUnlessRunningOperator(
         task_id="trigger_core_caption_update",
         trigger_dag_id="core_caption_update",
         wait_for_completion=True,
         poke_interval=30,
         deferrable=True,
-        skip_when_already_exists=True,
+        fail_when_dag_is_paused=True,
     )
 
     finish = EmptyOperator(
