@@ -93,7 +93,7 @@ def core_sensor():
 
     finish = EmptyOperator(
         task_id="finish",
-        trigger_rule=TriggerRule.ALL_DONE_MIN_ONE_SUCCESS,
+        trigger_rule=TriggerRule.ALL_DONE,
     )
 
     tree_diff_sensor >> trigger_tree_update
