@@ -6,9 +6,7 @@ import logging
 from airflow.exceptions import AirflowFailException
 from airflow.providers.common.sql.operators.sql import SQLExecuteQueryOperator
 from airflow.providers.common.sql.sensors.sql import SqlSensor
-from airflow.providers.standard.operators.empty import EmptyOperator
-from airflow.providers.standard.operators.trigger_dagrun import TriggerDagRunOperator
-from airflow.sdk import dag, task, TriggerRule
+from airflow.sdk import dag, task
 from airflow.timetables.trigger import CronTriggerTimetable
 
 from assets import (
@@ -27,95 +25,43 @@ from core import (
     metadata_select_missing,
     metadata_update_log,
 )
-from core.finish_dag_run_op import FinishDagRunOperator
-from core.trigger_dag_run_unless_running_op import TriggerDagRunUnlessRunningOperator
 
 logger = logging.getLogger(__name__)
 
 
-@dag(max_active_runs=1, schedule=CronTriggerTimetable("*/10 * * * *", timezone="UTC"))
-def core_sensor():
+@dag(max_active_runs=1, schedule=CronTriggerTimetable("*/1 * * * *", timezone="UTC"))
+def core_tree_update():
     tree_diff_sensor = SqlSensor(
         task_id="tree_diff_sensor",
         conn_id=POSTGRES,
         mode="poke",
-        poke_interval=60 * 10,
+        poke_interval=60 * 5,
         soft_fail=True,
         sql="sql/tree_select_diff.sql",
         timeout=60 * 60 * 24 * 7,
     )
 
-    metadata_sensor = SqlSensor(
-        task_id="metadata_select_missing_exists",
-        conn_id=POSTGRES,
-        mode="poke",
-        poke_interval=60 * 10,
-        soft_fail=True,
-        sql="sql/metadata_select_missing_exists.sql",
-        timeout=60 * 60 * 24 * 7,
-    )
-
-    caption_sensor = SqlSensor(
-        task_id="caption_select_missing_exists",
-        conn_id=POSTGRES,
-        mode="poke",
-        poke_interval=60 * 10,
-        soft_fail=True,
-        sql="sql/caption_select_missing_exists.sql",
-        timeout=60 * 60 * 24 * 7,
-    )
-
-    trigger_tree_update = TriggerDagRunUnlessRunningOperator(
-        task_id="trigger_core_tree_update",
-        trigger_dag_id="core_tree_update",
-        wait_for_completion=True,
-        poke_interval=30,
-        deferrable=True,
-        fail_when_dag_is_paused=True,
-    )
-
-    trigger_metadata_update = TriggerDagRunUnlessRunningOperator(
-        task_id="trigger_core_metadata_update",
-        trigger_dag_id="core_metadata_update",
-        wait_for_completion=True,
-        poke_interval=30,
-        deferrable=True,
-        fail_when_dag_is_paused=True,
-    )
-
-    trigger_caption_update = TriggerDagRunUnlessRunningOperator(
-        task_id="trigger_core_caption_update",
-        trigger_dag_id="core_caption_update",
-        wait_for_completion=True,
-        poke_interval=30,
-        deferrable=True,
-        fail_when_dag_is_paused=True,
-    )
-
-    finish = FinishDagRunOperator(
-        task_id="finish",
-        trigger_rule=TriggerRule.ONE_SUCCESS,
-    )
-
-    tree_diff_sensor >> trigger_tree_update
-    metadata_sensor >> trigger_metadata_update
-    caption_sensor >> trigger_caption_update
-
-    [trigger_tree_update, trigger_metadata_update, trigger_caption_update] >> finish
-
-
-@dag(max_active_runs=1, schedule=None)
-def core_tree_update():
-    SQLExecuteQueryOperator(
+    tree_update = SQLExecuteQueryOperator(
         task_id="tree_update",
         conn_id=POSTGRES,
         sql="sql/tree_update.sql",
         outlets=[CORE_TREE_UPDATED],
     )
+    tree_diff_sensor >> tree_update
 
 
-@dag(max_active_runs=1, schedule=None)
+@dag(max_active_runs=1, schedule=CronTriggerTimetable("*/1 * * * *", timezone="UTC"))
 def core_metadata_update():
+    metadata_select_missing_exists = SqlSensor(
+        task_id="metadata_select_missing_exists",
+        conn_id=POSTGRES,
+        mode="poke",
+        poke_interval=60 * 5,
+        soft_fail=True,
+        sql="sql/metadata_select_missing_exists.sql",
+        timeout=60 * 60 * 24 * 7,
+    )
+
     @task(outlets=[CORE_METADATA_UPDATED])
     def add_missing_metadata():
         metadata_service_error: set[str] = set()
@@ -151,11 +97,21 @@ def core_metadata_update():
                 if not has_more_records:
                     return result_dict()
 
-    add_missing_metadata()
+    metadata_select_missing_exists >> add_missing_metadata()
 
 
-@dag(max_active_runs=1, schedule=None)
+@dag(max_active_runs=1, schedule=CronTriggerTimetable("*/1 * * * *", timezone="UTC"))
 def core_caption_update():
+    caption_select_missing_exists = SqlSensor(
+        task_id="caption_select_missing_exists",
+        conn_id=POSTGRES,
+        mode="poke",
+        poke_interval=60 * 5,
+        soft_fail=True,
+        sql="sql/caption_select_missing_exists.sql",
+        timeout=60 * 60 * 24 * 7,
+    )
+
     @task
     def get_caption_conf():
         rows = caption_select_conf()
@@ -196,10 +152,9 @@ def core_caption_update():
                 if not has_more_records:
                     return result_dict()
 
-    add_missing_caption(get_caption_conf())
+    caption_select_missing_exists >> add_missing_caption(get_caption_conf())
 
 
-core_sensor()
 core_tree_update()
 core_metadata_update()
 core_caption_update()
