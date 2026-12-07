@@ -68,7 +68,6 @@ def core_sensor():
         trigger_dag_id="core_tree_update",
         wait_for_completion=True,
         poke_interval=30,
-        deferrable=True,
         skip_when_already_exists=True,
     )
 
@@ -77,7 +76,6 @@ def core_sensor():
         trigger_dag_id="core_metadata_update",
         wait_for_completion=True,
         poke_interval=30,
-        deferrable=True,
         skip_when_already_exists=True,
     )
 
@@ -86,7 +84,6 @@ def core_sensor():
         trigger_dag_id="core_caption_update",
         wait_for_completion=True,
         poke_interval=30,
-        deferrable=True,
         skip_when_already_exists=True,
     )
 
