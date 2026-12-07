@@ -1,5 +1,5 @@
 WITH upd AS (
-    UPDATE core_log
+    UPDATE log.core_log
        SET caption_add_ts = now()
      WHERE abs_filename = %s
     RETURNING 1
