@@ -87,7 +87,3 @@ def get_captions(caption_conf, image_base64):
 
 def caption_insert(_hash, caption_conf: dict, captions):
     pg_run("caption_insert.sql", [_hash, caption_conf["caption_conf_id"], captions])
-
-
-def caption_update_log(abs_filename):
-    pg_run("caption_update_log.sql", [abs_filename])

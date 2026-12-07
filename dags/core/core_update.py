@@ -133,8 +133,7 @@ def core_caption_update():
                     "utf-8"
                 )
                 captions = get_captions(caption_conf, image_base64)
-                caption_insert(_hash, caption_conf, captions)
-                caption_update_log(abs_filename)
+                caption_insert(abs_filename, _hash, caption_conf, captions)
                 total += 1
 
                 if not has_more_records:
