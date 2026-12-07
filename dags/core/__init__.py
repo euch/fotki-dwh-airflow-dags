@@ -85,5 +85,5 @@ def get_captions(caption_conf, image_base64):
         raise AirflowException(f"Helper returned {response.status_code}")
 
 
-def caption_insert(_hash, caption_conf: dict, captions):
-    pg_run("caption_insert.sql", [_hash, caption_conf["caption_conf_id"], captions])
+def caption_insert(abs_filename: str, _hash, caption_conf: dict, captions):
+    pg_run("caption_insert.sql", [abs_filename, _hash, caption_conf["caption_conf_id"], captions])
