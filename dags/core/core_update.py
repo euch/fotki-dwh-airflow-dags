@@ -27,6 +27,7 @@ from core import (
     metadata_select_missing,
     metadata_update_log,
 )
+from core.finish_dag_run_op import FinishDagRunOperator
 from core.trigger_dag_run_unless_running_op import TriggerDagRunUnlessRunningOperator
 
 logger = logging.getLogger(__name__)
@@ -91,7 +92,7 @@ def core_sensor():
         fail_when_dag_is_paused=True,
     )
 
-    finish = EmptyOperator(
+    finish = FinishDagRunOperator(
         task_id="finish",
         trigger_rule=TriggerRule.ONE_DONE,
     )
