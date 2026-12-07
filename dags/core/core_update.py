@@ -153,7 +153,8 @@ def core_caption_update():
                     return result_dict()
 
     cc = get_caption_conf()
-    caption_select_missing_exists >> add_missing_caption(cc)
+    caption_select_missing_exists >> cc
+    add_missing_caption(cc)
 
 
 core_tree_update()
