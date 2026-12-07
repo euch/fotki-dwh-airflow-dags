@@ -59,8 +59,12 @@ def metadata_update_log(abs_filename: str, _hash: str):
     return pg_run("metadata_update_log.sql", [_hash, abs_filename])
 
 
+def caption_select_conf():
+    return pg_get("caption_select_conf.sql")
+
+
 def caption_select_missing():
-    pg_get("caption_select_missing.sql")
+    return pg_get("caption_select_missing.sql")
 
 
 def get_captions(caption_conf, image_base64):

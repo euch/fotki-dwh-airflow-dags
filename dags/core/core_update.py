@@ -1,6 +1,7 @@
 import base64
 import io
 import json
+import logging
 import os
 
 from airflow.providers.common.sql.operators.sql import SQLExecuteQueryOperator
@@ -17,6 +18,7 @@ from connections import POSTGRES
 from core import (
     ImageMetadata,
     caption_insert,
+    caption_select_conf,
     caption_select_missing,
     caption_update_log,
     get_captions,
@@ -25,6 +27,8 @@ from core import (
     metadata_select_missing,
     metadata_update_log,
 )
+
+logger = logging.getLogger(__name__)
 
 
 @dag(
@@ -97,12 +101,12 @@ def core_metadata_update():
 def core_caption_update():
     @task
     def get_caption_conf():
-        with open(
-            os.path.join(os.path.dirname(__file__), "sql", "caption_select_conf.sql"),
-            "r",
-        ) as f:
-            row = PostgresHook.get_hook(POSTGRES).get_records(f.read())[0]
-        return {"caption_conf_id": row[0], "model": row[1], "prompt": row[2]}
+        rows = caption_select_conf()
+        if len(rows) != 1:
+            raise AirflowFailException("Caption configuration is not set properly")
+        else:
+            row = rows[0]
+            return {"caption_conf_id": row[0], "model": row[1], "prompt": row[2]}
 
     @task(outlets=[CORE_CAPTION_UPDATED])
     def add_missing_caption(caption_conf: dict):
@@ -120,6 +124,8 @@ def core_caption_update():
             records = caption_select_missing()
 
             if not records:
+                if total == 0:
+                    logger.warning("No missing captions found")
                 return result_dict()
 
             for _hash, preview, abs_filename, has_more_records in records:
