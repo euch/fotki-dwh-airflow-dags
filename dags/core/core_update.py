@@ -2,17 +2,17 @@ import base64
 import io
 import json
 import logging
-import os
 
+from airflow.exceptions import AirflowFailException
 from airflow.providers.common.sql.operators.sql import SQLExecuteQueryOperator
 from airflow.providers.common.sql.sensors.sql import SqlSensor
-from airflow.providers.postgres.hooks.postgres import PostgresHook
 from airflow.sdk import dag, task
 from airflow.timetables.trigger import CronTriggerTimetable
+
 from assets import (
     CORE_CAPTION_UPDATED,
     CORE_METADATA_UPDATED,
-    CORE_TREE_UPDATED,
+    CORE_TREE_UPDATED, CORE_TREE_DIFF_FOUND, CORE_MISSING_METADATA_FOUND, CORE_MISSING_CAPTIONS_FOUND,
 )
 from connections import POSTGRES
 from core import (
@@ -20,7 +20,6 @@ from core import (
     caption_insert,
     caption_select_conf,
     caption_select_missing,
-    caption_update_log,
     get_captions,
     metadata_get,
     metadata_insert,
@@ -31,33 +30,53 @@ from core import (
 logger = logging.getLogger(__name__)
 
 
-@dag(
-    max_active_runs=1,
-    schedule=CronTriggerTimetable("*/10 * * * *", timezone="UTC"),
-    default_args={"retries": 0},
-)
-def core_tree_update():
-    tree_diff_sensor = SqlSensor(
+@dag(max_active_runs=1, schedule=CronTriggerTimetable("*/10 * * * *", timezone="UTC"))
+def core_sensor():
+    SqlSensor(
         task_id="tree_diff_sensor",
         conn_id=POSTGRES,
         mode="poke",
         poke_interval=60 * 10,  # Check every 10 minutes
         soft_fail=True,
         sql="sql/tree_select_diff.sql",
-        timeout=60 * 60 * 24 * 7,
-    )  # Timeout after 1 week
+        timeout=60 * 60 * 24 * 7,  # Timeout after 1 week
+        outlets=[CORE_TREE_DIFF_FOUND]
+    )
 
-    tree_update = SQLExecuteQueryOperator(
+    SqlSensor(
+        task_id="metadata_select_missing_exists",
+        conn_id=POSTGRES,
+        mode="poke",
+        poke_interval=60 * 10,  # Check every 10 minutes
+        soft_fail=True,
+        sql="sql/metadata_select_missing_exists.sql",
+        timeout=60 * 60 * 24 * 7,  # Timeout after 1 week
+        outlets=[CORE_MISSING_METADATA_FOUND]
+    )
+
+    SqlSensor(
+        task_id="caption_select_missing_exists",
+        conn_id=POSTGRES,
+        mode="poke",
+        poke_interval=60 * 10,  # Check every 10 minutes
+        soft_fail=True,
+        sql="sql/caption_select_missing_exists.sql",
+        timeout=60 * 60 * 24 * 7,  # Timeout after 1 week
+        outlets=[CORE_MISSING_METADATA_FOUND]
+    )
+
+
+@dag(max_active_runs=1, schedule=[CORE_TREE_DIFF_FOUND])
+def core_tree_update():
+    SQLExecuteQueryOperator(
         task_id="tree_update",
         conn_id=POSTGRES,
         sql="sql/tree_update.sql",
         outlets=[CORE_TREE_UPDATED],
     )
 
-    tree_diff_sensor >> tree_update
 
-
-@dag(max_active_runs=1, schedule=[CORE_TREE_UPDATED], default_args={"retries": 0})
+@dag(max_active_runs=1, schedule=[CORE_MISSING_METADATA_FOUND])
 def core_metadata_update():
     @task(outlets=[CORE_METADATA_UPDATED])
     def add_missing_metadata():
@@ -97,7 +116,7 @@ def core_metadata_update():
     add_missing_metadata()
 
 
-@dag(max_active_runs=1, schedule=[CORE_METADATA_UPDATED], default_args={"retries": 0})
+@dag(max_active_runs=1, schedule=[CORE_MISSING_CAPTIONS_FOUND], default_args={"retries": 0})
 def core_caption_update():
     @task
     def get_caption_conf():
@@ -142,6 +161,7 @@ def core_caption_update():
     add_missing_caption(get_caption_conf())
 
 
+core_sensor()
 core_tree_update()
 core_metadata_update()
 core_caption_update()
