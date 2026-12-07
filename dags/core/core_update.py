@@ -94,7 +94,7 @@ def core_sensor():
 
     finish = FinishDagRunOperator(
         task_id="finish",
-        trigger_rule=TriggerRule.ONE_DONE,
+        trigger_rule=TriggerRule.ONE_SUCCESS,
     )
 
     tree_diff_sensor >> trigger_tree_update

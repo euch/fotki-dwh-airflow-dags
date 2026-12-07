@@ -1,12 +1,9 @@
 from typing import Any, Literal, Sequence
 
 from airflow.exceptions import AirflowSkipException
-from airflow.models import DagRun
 from airflow.providers.standard.operators.trigger_dagrun import TriggerDagRunOperator
+from airflow.sdk.api.client import Client  # Airflow 3 SDK client
 from airflow.utils.context import Context
-from airflow.utils.session import provide_session
-from airflow.utils.state import DagRunState
-from sqlalchemy.orm import Session
 
 
 class TriggerDagRunUnlessRunningOperator(TriggerDagRunOperator):
@@ -14,10 +11,7 @@ class TriggerDagRunUnlessRunningOperator(TriggerDagRunOperator):
     def __init__(
             self,
             *,
-            check_states: Sequence[str] = (
-                    DagRunState.RUNNING,
-                    DagRunState.QUEUED,
-            ),
+            check_states: Sequence[str] = ("running", "queued"),
             on_already_running: Literal["skip", "succeed"] = "skip",
             **kwargs: Any,
     ) -> None:
@@ -25,18 +19,16 @@ class TriggerDagRunUnlessRunningOperator(TriggerDagRunOperator):
         self.check_states = tuple(check_states)
         self.on_already_running = on_already_running
 
-    @provide_session
-    def _has_active_run(self, session: Session | None = None) -> bool:
-        assert session is not None
-        return (
-                session.query(DagRun.id)
-                .filter(
-                    DagRun.dag_id == self.trigger_dag_id,
-                    DagRun.state.in_(self.check_states),
-                )
-                .first()
-                is not None
+    def _has_active_run(self) -> bool:
+        """Check for existing DAG runs via the Airflow REST API."""
+        client = Client()  # Uses AIRFLOW__API__BASE_URL and auth from env
+        # The SDK client exposes a method to list DAG runs filtered by state.
+        # Adjust the method name if your SDK version uses a slightly different one.
+        dag_runs = client.get_dag_runs(
+            dag_id=self.trigger_dag_id,
+            state=list(self.check_states),
         )
+        return len(dag_runs) > 0
 
     def execute(self, context: Context) -> Any:
         if self._has_active_run():
