@@ -13,13 +13,13 @@ from variables import metadata_endpoint, ollama_endpoint
 
 def pg_run(filename: str, parameters: list[object]):
     with open(os.path.join(os.path.dirname(__file__), "sql", filename), "r") as f:
-        pg_hook: PostgresHook = PostgresHook.get_hook(POSTGRES, log_sql=False)
+        pg_hook: PostgresHook = PostgresHook.get_hook(POSTGRES)
         return pg_hook.run(f.read(), parameters=parameters)
 
 
 def pg_get(filename: str, parameters: tuple | list | dict | None = None):
     with open(os.path.join(os.path.dirname(__file__), "sql", filename), "r") as f:
-        pg_hook: PostgresHook = PostgresHook.get_hook(POSTGRES, log_sql=False)
+        pg_hook: PostgresHook = PostgresHook.get_hook(POSTGRES)
         return pg_hook.get_records(f.read(), parameters=parameters)
 
 
