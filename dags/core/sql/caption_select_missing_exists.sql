@@ -9,9 +9,5 @@ left join core.caption c on
 where
 	m.preview is not null
 	and
-	(
-		c.hash is null
-		or
-		c.caption_conf_id <> (select id from core.current_caption_conf limit 1)
-	)
+	c.hash is null
 limit 1;
