@@ -65,20 +65,18 @@ def core_metadata_update():
 
     @task(outlets=[CORE_METADATA_UPDATED], execution_timeout=timedelta(hours=1))
     def add_missing_metadata():
-        metadata_service_error: set[str] = set()
         total = 0
 
         def result_dict() -> str:
             return json.dumps(
                 obj={
                     "total": total,
-                    "metadata_service_error": list(metadata_service_error),
                 },
                 indent=4,
             )
 
         while True:
-            records = metadata_select_missing(list(metadata_service_error))
+            records = metadata_select_missing()
 
             if not records:
                 return result_dict()
@@ -86,15 +84,10 @@ def core_metadata_update():
             for r in records:
                 abs_filename, has_more_records = r[0], r[1]
                 metadata: ImageMetadata | None = metadata_get(abs_filename)
-
-                if metadata:
-                    metadata_insert(abs_filename, metadata)
-                    metadata_update_log(abs_filename, metadata.hash)
-                else:
-                    metadata_service_error.add(abs_filename)
+                metadata_insert(abs_filename, metadata)
+                metadata_update_log(abs_filename, metadata.hash)
 
                 total += 1
-
                 if not has_more_records:
                     return result_dict()
 

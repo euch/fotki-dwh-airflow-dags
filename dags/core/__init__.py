@@ -23,8 +23,8 @@ def pg_get(filename: str, parameters: tuple | list | dict | None = None):
         return pg_hook.get_records(f.read(), parameters=parameters)
 
 
-def metadata_select_missing(ignore_abs_filenames: list[str]):
-    return pg_get("metadata_select_missing.sql", parameters=[ignore_abs_filenames])
+def metadata_select_missing():
+    return pg_get("metadata_select_missing.sql")
 
 
 @dataclass
