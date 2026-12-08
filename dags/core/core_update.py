@@ -2,6 +2,7 @@ import base64
 import io
 import json
 import logging
+from datetime import timedelta
 
 from airflow.exceptions import AirflowFailException
 from airflow.providers.common.sql.operators.sql import SQLExecuteQueryOperator
@@ -62,7 +63,7 @@ def core_metadata_update():
         timeout=60 * 60 * 24 * 7,
     )
 
-    @task(outlets=[CORE_METADATA_UPDATED])
+    @task(outlets=[CORE_METADATA_UPDATED], execution_timeout=timedelta(hours=1))
     def add_missing_metadata():
         metadata_service_error: set[str] = set()
         total = 0
@@ -121,7 +122,7 @@ def core_caption_update():
             row = rows[0]
             return {"caption_conf_id": row[0], "model": row[1], "prompt": row[2]}
 
-    @task(outlets=[CORE_CAPTION_UPDATED])
+    @task(outlets=[CORE_CAPTION_UPDATED], execution_timeout=timedelta(hours=1))
     def add_missing_caption(caption_conf: dict):
         total = 0
 
