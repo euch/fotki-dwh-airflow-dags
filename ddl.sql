@@ -320,37 +320,32 @@ CREATE TABLE raw.tree_trash ( abs_filename varchar NOT NULL, last_modified_ts in
 -- raw.tree_all source
 
 CREATE OR REPLACE VIEW raw.tree_all
-AS SELECT type,
-    abs_filename,
-    last_modified_ts,
-    size,
-    snapshot_time,
-    base_path,
-    relative_path
-   FROM ( SELECT 'collection'::text AS type,
-            tree_collection.abs_filename,
-            tree_collection.last_modified_ts,
-            tree_collection.size,
-            tree_collection.snapshot_time,
-            tree_collection.base_path,
-            tree_collection.relative_path
-           FROM raw.tree_collection
-        UNION
-         SELECT 'trash'::text AS type,
-            tree_trash.abs_filename,
-            tree_trash.last_modified_ts,
-            tree_trash.size,
-            tree_trash.snapshot_time,
-            tree_trash.base_path,
-            tree_trash.relative_path
-           FROM raw.tree_trash
-        UNION
-         SELECT 'archive'::text AS type,
-            tree_archive.abs_filename,
-            tree_archive.last_modified_ts,
-            tree_archive.size,
-            tree_archive.snapshot_time,
-            tree_archive.base_path,
-            tree_archive.relative_path
-           FROM raw.tree_archive) unnamed_subquery
-  WHERE abs_filename::text !~~* '%/CaptureOne/%'::text AND abs_filename::text !~~* '%.xmp'::text AND size <> 0 AND abs_filename::text !~~ '%/.%'::text AND abs_filename::text !~~ '%/tree.csv'::text AND (abs_filename::text ~~* '%.RW2'::text OR abs_filename::text ~~* '%.JPG'::text OR abs_filename::text ~~* '%.JPEG'::text OR abs_filename::text ~~* '%.HEIC'::text OR abs_filename::text ~~* '%.NEF'::text OR abs_filename::text ~~* '%.GIF'::text OR abs_filename::text ~~* '%.PNG'::text OR abs_filename::text ~~* '%.MP4'::text OR abs_filename::text ~~* '%.MOV'::text);
+AS SELECT 'collection'::text AS type,
+    tree_collection.abs_filename,
+    tree_collection.last_modified_ts,
+    tree_collection.size,
+    tree_collection.snapshot_time,
+    tree_collection.base_path,
+    tree_collection.relative_path
+   FROM raw.tree_collection
+  WHERE tree_collection.size <> 0 AND tree_collection.abs_filename::text !~~* '%/CaptureOne/%'::text AND tree_collection.abs_filename::text !~~ '%/.%'::text AND tree_collection.abs_filename::text ~* '\.(RW2|JPG|JPEG|HEIC|NEF|GIF|PNG|MP4|MOV)$'::text
+UNION ALL
+ SELECT 'trash'::text AS type,
+    tree_trash.abs_filename,
+    tree_trash.last_modified_ts,
+    tree_trash.size,
+    tree_trash.snapshot_time,
+    tree_trash.base_path,
+    tree_trash.relative_path
+   FROM raw.tree_trash
+  WHERE tree_trash.size <> 0 AND tree_trash.abs_filename::text !~~* '%/CaptureOne/%'::text AND tree_trash.abs_filename::text !~~ '%/.%'::text AND tree_trash.abs_filename::text ~* '\.(RW2|JPG|JPEG|HEIC|NEF|GIF|PNG|MP4|MOV)$'::text
+UNION ALL
+ SELECT 'archive'::text AS type,
+    tree_archive.abs_filename,
+    tree_archive.last_modified_ts,
+    tree_archive.size,
+    tree_archive.snapshot_time,
+    tree_archive.base_path,
+    tree_archive.relative_path
+   FROM raw.tree_archive
+  WHERE tree_archive.size <> 0 AND tree_archive.abs_filename::text !~~* '%/CaptureOne/%'::text AND tree_archive.abs_filename::text !~~ '%/.%'::text AND tree_archive.abs_filename::text ~* '\.(RW2|JPG|JPEG|HEIC|NEF|GIF|PNG|MP4|MOV)$'::text;
