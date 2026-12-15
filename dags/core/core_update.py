@@ -31,7 +31,7 @@ logger = logging.getLogger(__name__)
 
 
 @dag(max_active_runs=1, schedule=CronTriggerTimetable("*/5 * * * *", timezone="UTC"))
-def core_tree_update():
+def core_update():
     tree_diff_sensor = SqlSensor(
         task_id="tree_diff_sensor",
         conn_id=POSTGRES,
@@ -50,9 +50,6 @@ def core_tree_update():
     )
     tree_diff_sensor >> tree_update
 
-
-@dag(max_active_runs=1, schedule=CronTriggerTimetable("*/5 * * * *", timezone="UTC"))
-def core_metadata_update():
     metadata_select_missing_exists = SqlSensor(
         task_id="metadata_select_missing_exists",
         conn_id=POSTGRES,
@@ -91,11 +88,9 @@ def core_metadata_update():
                 if not has_more_records:
                     return result_dict()
 
-    metadata_select_missing_exists >> add_missing_metadata()
+    add_missing_metadata = add_missing_metadata()
+    metadata_select_missing_exists >> add_missing_metadata
 
-
-@dag(max_active_runs=1, schedule=CronTriggerTimetable("*/5 * * * *", timezone="UTC"))
-def core_caption_update():
     caption_select_missing_exists = SqlSensor(
         task_id="caption_select_missing_exists",
         conn_id=POSTGRES,
@@ -148,9 +143,9 @@ def core_caption_update():
 
     cc = get_caption_conf()
     caption_select_missing_exists >> cc
-    add_missing_caption(cc)
+    add_missing_caption = add_missing_caption(cc)
+
+    tree_update >> add_missing_metadata >> add_missing_caption
 
 
-core_tree_update()
-core_metadata_update()
-core_caption_update()
+core_update()
