@@ -9,11 +9,11 @@ from airflow.providers.common.sql.operators.sql import SQLExecuteQueryOperator
 from airflow.providers.common.sql.sensors.sql import SqlSensor
 from airflow.sdk import dag, task
 from airflow.timetables.trigger import CronTriggerTimetable
-
 from assets import (
     CORE_CAPTION_UPDATED,
     CORE_METADATA_UPDATED,
-    CORE_TREE_UPDATED, )
+    CORE_TREE_UPDATED,
+)
 from connections import POSTGRES
 from core import (
     ImageMetadata,
@@ -30,7 +30,7 @@ from core import (
 logger = logging.getLogger(__name__)
 
 
-@dag(max_active_runs=1, schedule=CronTriggerTimetable("*/1 * * * *", timezone="UTC"))
+@dag(max_active_runs=1, schedule=CronTriggerTimetable("*/5 * * * *", timezone="UTC"))
 def core_tree_update():
     tree_diff_sensor = SqlSensor(
         task_id="tree_diff_sensor",
@@ -51,7 +51,7 @@ def core_tree_update():
     tree_diff_sensor >> tree_update
 
 
-@dag(max_active_runs=1, schedule=CronTriggerTimetable("*/1 * * * *", timezone="UTC"))
+@dag(max_active_runs=1, schedule=CronTriggerTimetable("*/5 * * * *", timezone="UTC"))
 def core_metadata_update():
     metadata_select_missing_exists = SqlSensor(
         task_id="metadata_select_missing_exists",
@@ -94,7 +94,7 @@ def core_metadata_update():
     metadata_select_missing_exists >> add_missing_metadata()
 
 
-@dag(max_active_runs=1, schedule=CronTriggerTimetable("*/1 * * * *", timezone="UTC"))
+@dag(max_active_runs=1, schedule=CronTriggerTimetable("*/5 * * * *", timezone="UTC"))
 def core_caption_update():
     caption_select_missing_exists = SqlSensor(
         task_id="caption_select_missing_exists",
